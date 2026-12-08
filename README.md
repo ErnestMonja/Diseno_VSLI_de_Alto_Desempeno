@@ -1,1 +1,3 @@
-# Dise-o_VSLI_de_Alto_Desempe-o
+# Diseño VLSI de Alto Desempeño
+
+Repositorio relacionado al contenido del curso de Diseño VLSI de Alto Desempeño de Marvell.

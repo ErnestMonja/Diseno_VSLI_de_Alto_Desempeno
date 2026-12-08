@@ -1,0 +1,34 @@
+\babel@toc {spanish}{}\relax 
+\contentsline {section}{\numberline {1}Introducción}{2}{section.1}%
+\contentsline {section}{\numberline {2}Marco Teórico}{3}{section.2}%
+\contentsline {subsection}{\numberline {2.1}Característica estática}{3}{subsection.2.1}%
+\contentsline {subsection}{\numberline {2.2}Comportamiento dinámico}{3}{subsection.2.2}%
+\contentsline {subsection}{\numberline {2.3}Corriente media y energía por ciclo}{3}{subsection.2.3}%
+\contentsline {subsection}{\numberline {2.4}Logical Effort y cadenas de inversores}{4}{subsection.2.4}%
+\contentsline {section}{\numberline {3}Parte 1: Caracterización del Inversor}{5}{section.3}%
+\contentsline {subsection}{\numberline {3.1}Esquemático, símbolo y banco de pruebas}{5}{subsection.3.1}%
+\contentsline {subsection}{\numberline {3.2}Simulación DC}{5}{subsection.3.2}%
+\contentsline {subsection}{\numberline {3.3}Simulación transitoria}{7}{subsection.3.3}%
+\contentsline {subsubsection}{\numberline {3.3.1}Relación PMOS/NMOS}{7}{subsubsection.3.3.1}%
+\contentsline {subsubsection}{\numberline {3.3.2}Mediciones del inversor x1}{8}{subsubsection.3.3.2}%
+\contentsline {subsection}{\numberline {3.4}Simulación post-layout del inversor x1}{8}{subsection.3.4}%
+\contentsline {subsection}{\numberline {3.5}Barrido paramétrico de la tensión de alimentación}{9}{subsection.3.5}%
+\contentsline {subsection}{\numberline {3.6}Inversor x4 con longitud de canal no mínima}{11}{subsection.3.6}%
+\contentsline {subsection}{\numberline {3.7}Transistores de distinta tensión umbral}{11}{subsection.3.7}%
+\contentsline {subsection}{\numberline {3.8}Análisis de resultados}{12}{subsection.3.8}%
+\contentsline {subsubsection}{\numberline {3.8.1}Escalamiento del inversor con fanout = 1}{12}{subsubsection.3.8.1}%
+\contentsline {subsubsection}{\numberline {3.8.2}Escalamiento de las capacidades}{13}{subsubsection.3.8.2}%
+\contentsline {subsubsection}{\numberline {3.8.3}Efecto de la tensión de alimentación}{13}{subsubsection.3.8.3}%
+\contentsline {subsubsection}{\numberline {3.8.4}Tensión de alimentación óptima}{13}{subsubsection.3.8.4}%
+\contentsline {subsubsection}{\numberline {3.8.5}Longitud de canal no mínima}{13}{subsubsection.3.8.5}%
+\contentsline {subsubsection}{\numberline {3.8.6}Transistores LVT y HVT}{14}{subsubsection.3.8.6}%
+\contentsline {subsubsection}{\numberline {3.8.7}Esquemático vs. extraído}{14}{subsubsection.3.8.7}%
+\contentsline {section}{\numberline {4}Parte 2: Manejo de una Carga Grande}{15}{section.4}%
+\contentsline {subsection}{\numberline {4.1}Planteo y parámetros de la tecnología}{15}{subsection.4.1}%
+\contentsline {subsection}{\numberline {4.2}Una única etapa}{15}{subsection.4.2}%
+\contentsline {subsection}{\numberline {4.3}Cadena de 6 etapas}{16}{subsection.4.3}%
+\contentsline {subsection}{\numberline {4.4}Cadena con número óptimo de etapas}{17}{subsection.4.4}%
+\contentsline {subsection}{\numberline {4.5}Cadena de mínimo consumo relajando el retardo (opcional)}{19}{subsection.4.5}%
+\contentsline {subsection}{\numberline {4.6}Resultados y comparación con la celda extraída}{20}{subsection.4.6}%
+\contentsline {section}{\numberline {5}Conclusiones}{21}{section.5}%
+\contentsline {section}{6. \ Referencias}{22}{section*.31}%

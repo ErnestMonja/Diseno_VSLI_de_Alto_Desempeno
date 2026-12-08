@@ -1,0 +1,736 @@
+\documentclass[12pt,a4paper]{article}
+
+% Paquetes básicos
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish]{babel}
+\usepackage{amsmath, amssymb}
+\usepackage{siunitx} % Ángulos
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{geometry}
+\usepackage{xcolor}
+\geometry{margin=2.5cm}
+\usepackage{hyperref}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{setspace}
+\usepackage{multirow}
+\usepackage{minted}  % Códigos
+\usepackage{gensymb} % Grados: "°"
+\usepackage[backend=biber, style=ieee]{biblatex}
+\usepackage{csquotes}
+\usepackage{booktabs}
+\addbibresource{bibliografia.bib}
+\graphicspath{{Figuras/}}
+\onehalfspacing
+\hypersetup{
+    colorlinks  = true,
+    linkcolor   = blue,
+    citecolor   = blue,
+    urlcolor    = blue,
+    filecolor   = blue
+}
+
+% ---------------------------------------------------------------------------
+% Macros auxiliares para completar el informe
+%   \pc          -> valor numérico pendiente (aparece en rojo en el PDF)
+%   \completar{} -> texto pendiente (aparece en rojo en el PDF)
+%   \figura{archivo}{ancho}{caption}{label}
+%                -> si existe Figuras/archivo inserta la imagen; si no,
+%                   dibuja un recuadro indicando qué figura falta.
+% Cuando el informe esté terminado, buscar "\pc" y "\completar" para
+% verificar que no quede nada pendiente.
+% ---------------------------------------------------------------------------
+\newcommand{\pc}{\textcolor{red}{\textbf{--}}}
+\newcommand{\completar}[1]{\textcolor{red}{\textbf{[#1]}}}
+\newcommand{\figura}[4]{%
+    \begin{figure}[H]
+        \centering
+        \IfFileExists{Figuras/#1}{%
+            \includegraphics[width=#2\linewidth]{#1}%
+        }{%
+            \fbox{\parbox[c][4.5cm][c]{#2\linewidth}{\centering
+                \textcolor{red}{\textbf{Figura pendiente}}\\[0.2cm]
+                \texttt{Figuras/\detokenize{#1}}}}%
+        }
+        \caption{#3}
+        \label{#4}
+    \end{figure}%
+}
+
+
+\begin{document}
+\renewcommand{\figureautorefname}{Fig.}
+\renewcommand{\tableautorefname}{Tab.}
+\renewcommand{\equationautorefname}{Ec.}
+\renewcommand{\sectionautorefname}{Sección}
+\renewcommand{\subsectionautorefname}{Sección}
+\renewcommand{\subsubsectionautorefname}{Sección}
+
+
+% Carátula personalizada
+\begin{titlepage}
+    \centering
+    \includegraphics[width=0.7\textwidth]{Marvell Logo.png}\\[1.5cm]
+
+    {\Large \textbf{PROGRAMA DE FORMACIÓN MARVELL} \\[0.5cm]}
+    {\Large Diseño VLSI de Alto Desempeño} \\[0.5cm]
+
+    \rule{\textwidth}{0.5pt} \\[0.5cm]
+    {\Large \textbf{Trabajo Práctico N°1: Inversor CMOS} \\[0.3cm]}
+    \rule{\textwidth}{0.5pt} \\[1cm]
+    
+\begin{tabular}{l l}
+    \textbf{Profesores:}    & Benjamin Reyes.\\
+                            & Alvaro Fernandez.\\
+                            & Fredy Solis.\\
+                            & Joaquin Pignatelli.\\
+                            & Nahuel Gaston Sosa.\\
+                            & Ramiro Manicardi.\\
+    \\[0.5cm]
+    \textbf{Alumno:}        & Monja, Ernesto Joaquín.\\
+\end{tabular} \\[5cm]
+
+{\centering Año 2026 \par}
+
+\end{titlepage}
+
+
+
+
+
+% Índice
+\tableofcontents
+\newpage
+
+
+
+
+
+\section{Introducción}
+\label{sec_1}
+El presente informe detalla la caracterización del inversor CMOS, la compuerta elemental de la lógica digital estática, mediante simulaciones realizadas en \textit{Cadence Virtuoso}, desde el entorno \textit{ADE Assembler} y con el simulador \textit{Spectre}, sobre la tecnología GPDK045 (\textit{Generic Process Design Kit} de $45 \, [nm]$ de Cadence).
+
+En la primera parte se caracteriza un inversor unitario (x1) en régimen estático (curva de transferencia, umbrales y capacidades) y dinámico (tiempos de propagación, tiempos de subida y bajada, corriente media y energía por ciclo). Luego se analiza la influencia del dimensionamiento (x1, x2, x4), de la tensión de alimentación, de la longitud de canal y de la tensión umbral de los transistores (LVT, SVT y HVT), y se comparan los resultados del esquemático con los de la vista extraída del layout (\textit{post-layout}).
+
+En la segunda parte se aborda el problema de manejar una carga capacitiva grande (un inversor x128) a partir de un inversor mínimo, comparando el uso de una única etapa, de una cadena de 6 etapas y de una cadena con el número óptimo de etapas, utilizando la teoría de \textit{Logical Effort} \cite{sutherland_logical_effort, weste_harris}.
+
+
+
+
+
+\newpage
+\section{Marco Teórico}
+\label{sec_2}
+\subsection{Característica estática}
+\label{sec_2.1}
+La curva de transferencia en tensión (\textit{VTC}) del inversor relaciona $V_{out}$ con $V_{in}$ en régimen estacionario. A partir de ella se definen \cite{rabaey}:
+\begin{itemize}
+    \item \underline{Umbral de conmutación $V_M$:} punto donde $V_{in} = V_{out}$. Depende de la relación de fuerzas entre PMOS y NMOS; un inversor simétrico tiene $V_M \approx V_{DD}/2$.
+    \item \underline{Umbrales $V_{IL}$ y $V_{IH}$:} puntos de la VTC donde la ganancia vale $dV_{out}/dV_{in} = -1$.
+    \item \underline{Márgenes de ruido:} $NM_L = V_{IL} - V_{OL}$ y $NM_H = V_{OH} - V_{IH}$, con $V_{OL} \approx 0$ y $V_{OH} \approx V_{DD}$ en lógica CMOS estática.
+\end{itemize}
+
+
+
+\subsection{Comportamiento dinámico}
+\label{sec_2.2}
+Los tiempos de propagación se miden entre el $50\%$ de la excursión de la entrada y el $50\%$ de la excursión de la salida, mientras que los tiempos de subida y bajada se miden entre el $10\%$ y el $90\%$ de la excursión de la salida. Se define el tiempo de propagación medio como
+\begin{equation}
+    t_p = \frac{t_{pHL} + t_{pLH}}{2}
+    \label{eq_tp}
+\end{equation}
+
+Modelando cada transistor como una resistencia equivalente $R_{eq}$ que carga o descarga la capacidad de salida, el retardo del inversor puede expresarse como \cite{rabaey}
+\begin{equation}
+    t_p = 0{,}69 \, R_{eq} \left( C_{int} + C_{ext} \right) = t_{p0} \left( 1 + \frac{C_{ext}}{\gamma \, C_g} \right) = t_{p0} \left( 1 + \frac{f}{\gamma} \right)
+    \label{eq_tp_modelo}
+\end{equation}
+
+\noindent
+donde $t_{p0} = 0{,}69 \, R_{eq} C_{int}$ es el retardo intrínseco (inversor sin carga), $C_g$ la capacidad de entrada, $C_{int}$ la capacidad parásita propia de salida (difusiones y Miller), $\gamma = C_{int}/C_g$ y $f = C_{ext}/C_g$ el \textit{fanout} eléctrico. Si el inversor se escala por un factor $S$, $R_{eq}$ se divide por $S$ y $C_{int}$ se multiplica por $S$, de modo que $t_{p0}$ es independiente del tamaño.
+
+Para igualar $t_{pHL}$ y $t_{pLH}$ se debe compensar la menor movilidad de los huecos haciendo $W_p > W_n$. Se define la relación
+\begin{equation}
+    \beta = \frac{W_p}{W_n}
+    \label{eq_beta}
+\end{equation}
+
+
+
+\subsection{Corriente media y energía por ciclo}
+\label{sec_2.3}
+La corriente media entregada por la fuente del inversor bajo prueba (\textit{DUT}) se calcula sobre un número entero $n$ de períodos $T = 1/f_{clk}$, y la energía por ciclo a partir de ella:
+\begin{equation}
+    I_{avg} = \frac{1}{nT} \int_{t_0}^{t_0 + nT} i_{DD}(t) \, dt
+    \qquad , \qquad
+    E_{ciclo} = V_{DD} \, I_{avg} \, T
+    \label{eq_energia}
+\end{equation}
+
+Esta energía tiene una componente dinámica, asociada a la carga y descarga de la capacidad total de salida, más la debida a la corriente de cortocircuito durante las transiciones, y una componente estática, debida a la corriente de fuga:
+\begin{equation}
+    E_{ciclo} \approx \underbrace{C_L V_{DD}^2}_{\text{dinámica}} + \underbrace{E_{sc}}_{\text{cortocircuito}} + \underbrace{I_{leak} V_{DD} T}_{\text{fuga}}
+    \label{eq_energia_comp}
+\end{equation}
+
+Para medir solo la energía del DUT, este se alimenta con una fuente $V_{DD}$ independiente de la del inversor que genera la señal y de la carga. Con $f_{clk} = 20 \, [MHz]$ ($T = 50 \, [ns]$) el período es varios órdenes de magnitud mayor que los tiempos de conmutación, por lo que el inversor pasa la mayor parte del ciclo en reposo y la componente de fuga podría tener un peso apreciable. Este aspecto se analiza en la \autoref{sec_3.8.6}.
+
+
+
+\subsection{Logical Effort y cadenas de inversores}
+\label{sec_2.4}
+En la notación de \textit{Logical Effort} \cite{sutherland_logical_effort, weste_harris}, el retardo de una compuerta normalizado a $\tau$ es $d = g\,h + p$, con $g$ el esfuerzo lógico ($g = 1$ para el inversor), $h$ el \textit{fanout} eléctrico y $p$ el retardo parásito ($p_{inv} \approx \gamma$). Para una cadena de $N$ inversores que maneja un \textit{fanout} total $F = C_L / C_{in}$, el retardo se minimiza cuando todas las etapas tienen el mismo esfuerzo $f = F^{1/N}$, y resulta
+\begin{equation}
+    t_p = N \, t_{p0} \left( 1 + \frac{F^{1/N}}{\gamma} \right)
+    \label{eq_cadena}
+\end{equation}
+
+El número óptimo de etapas surge de derivar la \autoref{eq_cadena} respecto de $N$, lo que conduce a la condición
+\begin{equation}
+    f_{opt} = e^{\left( 1 + \gamma / f_{opt} \right)}
+    \qquad , \qquad
+    N_{opt} = \frac{\ln F}{\ln f_{opt}}
+    \label{eq_nopt}
+\end{equation}
+
+\noindent
+que para $\gamma = 0$ da $f_{opt} = e \approx 2{,}72$, para $\gamma = 1$ da $f_{opt} \approx 3{,}6$ \cite{rabaey} y para $\gamma = 3$ da $f_{opt} \approx 5$. El tamaño de la etapa $i$ (con la primera de tamaño x1) es $S_i = f^{\,i-1}$.
+
+
+
+
+
+\newpage
+\section{Parte 1: Caracterización del Inversor}
+\label{sec_3}
+\subsection{Esquemático, símbolo y banco de pruebas}
+\label{sec_3.1}
+Se implementó el inversor unitario de la consigna, con $W_n = 120 \, [nm]$ y $L = L_{min} = 45 \, [nm]$. El ancho del PMOS se definió como $W_p = \beta \, W_n$, con $\beta$ como variable de diseño (\autoref{sec_3.3.1}). En la \autoref{fig:esq} se muestran su esquemático y el símbolo generado.
+
+\figura{Esquematico.png}{0.65}{Esquemático y símbolo del inversor unitario.}{fig:esq}
+
+Para las mediciones transitorias se utilizó el banco de pruebas de la \autoref{fig:tb}: una onda cuadrada de $20 \, [MHz]$ ($t_{rise} = t_{fall} = 5 \, [ps]$, $V_{DD} = 1 \, [V]$) atraviesa dos inversores antes de llegar al DUT, para que este reciba flancos con la pendiente real de una compuerta, y la salida del DUT se carga con un inversor idéntico ($fanout = 1$). Todos los inversores tienen el mismo tamaño, y el DUT se alimenta con una fuente propia para medir solo su corriente. Las mediciones se realizaron con la calculadora de \textit{ADE} (\texttt{delay}, \texttt{cross}, \texttt{average} e \texttt{integ}) sobre el segundo período de la señal.
+
+\figura{TestBench.png}{0.75}{Banco de pruebas utilizado para las simulaciones transitorias.}{fig:tb}
+
+
+
+\subsection{Simulación DC}
+\label{sec_3.2}
+Se barrió $V_{in}$ de $0$ a $V_{DD}$ sobre el inversor en vacío, excitado por una fuente ideal, con el inversor original de la consigna ($W_p = W_n = 120 \, [nm]$, $\beta = 1$). La \autoref{fig:vtc} muestra la curva obtenida y la \autoref{tab:umbrales} los umbrales, donde $V_{IL}$ y $V_{IH}$ corresponden a los puntos de ganancia $-1$.
+
+\figura{VTC.png}{0.65}{Curva de transferencia del inversor x1.}{fig:vtc}
+
+\begin{table}[H]
+    \centering
+    \begin{tabular}{lc}
+        \toprule
+        Magnitud & Valor \\
+        \midrule
+        $V_M \, [mV]$    & $495{,}3$ \\
+        $V_{IL} \, [mV]$ & $450{,}5$ \\
+        $V_{IH} \, [mV]$ & $559{,}1$ \\
+        $V_{OL} \, [mV]$ & $3{,}284 \times 10^{-5}$ \\
+        $V_{OH} \, [mV]$ & $1000$ \\
+        $NM_L \, [mV]$   & $450{,}5$ \\
+        $NM_H \, [mV]$   & $440{,}9$ \\
+        Ganancia máxima $|dV_{out}/dV_{in}|$ & $18{,}56$ \\
+        \bottomrule
+    \end{tabular}
+    \caption{Umbrales y márgenes de ruido del inversor x1 ($V_{DD} = 1 \, [V]$, $\beta = 1$).}
+    \label{tab:umbrales}
+\end{table}
+
+Las capacidades de compuerta se obtuvieron del punto de operación de cada transistor a lo largo del mismo barrido (\autoref{fig:cap} y \autoref{tab:cap}). La capacidad de entrada del inversor es $C_g = C_{gg,n} + C_{gg,p}$.
+
+\figura{Capacidades.png}{0.8}{Capacidades de compuerta del NMOS ($C_{gg,n}$) y del PMOS ($C_{gg,p}$) del inversor x1 en función de $V_{in}$.}{fig:cap}
+
+\begin{table}[H]
+    \centering
+    \begin{tabular}{lccc}
+        \toprule
+        Capacidad & $V_{in} = 0$ & $V_{in} = V_{DD}$ & Mínimo (transición) \\
+        \midrule
+        $C_{gg,n} \, [aF]$                  & $46{,}22$  & $108{,}7$ & --        \\
+        $C_{gg,p} \, [aF]$                  & $116{,}2$  & $56{,}3$  & --        \\
+        $C_g = C_{gg,n} + C_{gg,p} \, [aF]$ & $162{,}4$  & $165{,}0$ & $133{,}8$ \\
+        \bottomrule
+    \end{tabular}
+    \caption{Capacidades de compuerta del inversor x1 en cada estado lógico ($V_{DD} = 1 \, [V]$, $\beta = 1$).}
+    \label{tab:cap}
+\end{table}
+
+Cada $C_{gg}$ es alta cuando su transistor está en inversión (canal formado, se ve toda la capacidad de óxido $C_{ox} W L$) y baja cuando está en corte (solo solapamiento, borde y depleción) \cite{rabaey, weste_harris}, y ambas curvas se cruzan cerca de $V_M$. Como un transistor se enciende cuando el otro se apaga, $C_g$ es casi igual en los dos estados lógicos ($162{,}4$ y $165{,}0 \, [aF]$) y cae a $133{,}8 \, [aF]$ en la transición, lo que justifica modelar el inversor con una única capacidad de entrada $C_g$.
+
+
+
+\subsection{Simulación transitoria}
+\label{sec_3.3}
+\subsubsection{Relación PMOS/NMOS}
+\label{sec_3.3.1}
+Manteniendo $W_n$ fijo, se barrió $\beta = W_p/W_n$ entre $1{,}1$ y $1{,}4$ y se midieron $t_{pHL}$ y $t_{pLH}$ con $fanout = 1$ (\autoref{fig:beta}).
+
+\figura{Barrido_beta.png}{0.75}{Tiempos de propagación en función de $\beta = W_p/W_n$ ($fanout = 1$).}{fig:beta}
+
+$t_{pLH}$ se mantiene prácticamente constante ($\approx 9{,}78 \, [ps]$), porque el aumento de corriente del PMOS se compensa con el de la capacidad de carga, mientras que $t_{pHL}$ crece con $\beta$, ya que el NMOS debe descargar una capacidad mayor. Las curvas se cruzan en $\beta \approx 1{,}36$ ($W_p \approx 163 \, [nm]$). Ajustando a la grilla de $5 \, [nm]$ se adoptó $W_p = 165 \, [nm]$ ($\beta = 1{,}375$), con tiempos que difieren un $0{,}2\%$. Este valor coincide con el indicado por la cátedra y con el inversor extraído (\autoref{sec_3.4}), y se utilizó en todas las simulaciones transitorias; la caracterización DC de la \autoref{sec_3.2} corresponde a $\beta = 1$.
+
+Cabe notar que este $\beta$ no minimiza $t_p$: el óptimo es $\beta_{opt} \approx \sqrt{r} \approx 1{,}17$, con $r \approx 1{,}36$ el cociente de resistencias equivalentes \cite{rabaey}. Efectivamente, con $\beta = 1{,}178$ se obtuvo $t_p = 9{,}65 \, [ps]$, menor que los $9{,}79 \, [ps]$ con $\beta = 1{,}375$. Se adoptó este último porque la consigna exige $t_{pLH} = t_{pHL}$.
+
+
+\subsubsection{Mediciones del inversor x1}
+\label{sec_3.3.2}
+En la \autoref{fig:tran} se muestran las formas de onda de entrada y salida del DUT, y en la \autoref{tab:tran_x1}, los resultados de las mediciones.
+\begin{figure}[H]
+    \centering
+    \begin{subfigure}{0.49\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{Transitorio_LH.png}
+        \caption{Transición de salida ascendente ($t_{pLH}$).}
+        \label{fig:tran_lh}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}{0.49\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{Transitorio_HL.png}
+        \caption{Transición de salida descendente ($t_{pHL}$).}
+        \label{fig:tran_hl}
+    \end{subfigure}
+    \caption{Formas de onda de entrada (nodo $a$) y salida (nodo $out$) del inversor x1 ($fanout = 1$, $V_{DD} = 1 \, [V]$).}
+    \label{fig:tran}
+\end{figure}
+
+\begin{table}[H]
+    \centering
+    \begin{tabular}{ccccccc}
+        \toprule
+        $t_{pHL} \, [ps]$ & $t_{pLH} \, [ps]$ & $t_p \, [ps]$ & $t_{rise} \, [ps]$ & $t_{fall} \, [ps]$ & $I_{avg} \, [nA]$ & $E_{ciclo} \, [fJ]$ \\
+        \midrule
+        $9{,}800$ & $9{,}781$ & $9{,}790$ & $11{,}60$ & $11{,}09$ & $9{,}428$ & $0{,}4714$ \\
+        \bottomrule
+    \end{tabular}
+    \caption{Resultados transitorios del inversor x1 ($fanout = 1$, $V_{DD} = 1 \, [V]$, $W_p = 165 \, [nm]$).}
+    \label{tab:tran_x1}
+\end{table}
+
+Los tiempos de propagación quedan igualados (diferencia del $0{,}2\%$), mientras que $t_{rise}$ resulta un $4{,}6\%$ mayor que $t_{fall}$: igualar los tiempos medidos al $50\%$ no garantiza igualar los de transición ($10$ a $90\%$). La energía medida ($0{,}47 \, [fJ]$) es consistente con $V_{DD} \, I_{avg} \, T \approx 0{,}471 \, [fJ]$ y es unas $2{,}9$ veces la necesaria solo para cargar la compuerta de la carga ($C_g V_{DD}^2 \approx 0{,}16 \, [fJ]$, \autoref{tab:cap}). El resto corresponde a la capacidad propia del DUT, al cortocircuito y a la fuga.
+
+
+
+\subsection{Simulación post-layout del inversor x1}
+\label{sec_3.4}
+Se repitieron las mediciones incluyendo el archivo de extracción provisto por la cátedra (formato DSPF), que describe el subcircuito \texttt{inv} con las dimensiones del layout ($W_n = 120 \, [nm]$, $W_p = 165 \, [nm]$) y sus resistencias y capacidades parásitas. Al incluirlo, todas las instancias del inversor se simulan con su versión extraída. El esquemático de comparación tiene las mismas dimensiones. Los resultados se comparan en la \autoref{tab:postlayout} y la \autoref{fig:postlayout}.
+
+\begin{table}[H]
+    \centering
+    \begin{tabular}{lccc}
+        \toprule
+        Magnitud & Esquemático & Extraído & Diferencia [\%] \\
+        \midrule
+        $t_{pHL} \, [ps]$     & $9{,}800$  & $16{,}52$ & $+68{,}6$ \\
+        $t_{pLH} \, [ps]$     & $9{,}781$  & $16{,}48$ & $+68{,}5$ \\
+        $t_p \, [ps]$         & $9{,}790$  & $16{,}50$ & $+68{,}5$ \\
+        $t_{rise} \, [ps]$    & $11{,}60$  & $19{,}98$ & $+72{,}2$ \\
+        $t_{fall} \, [ps]$    & $11{,}09$  & $19{,}16$ & $+72{,}8$ \\
+        $I_{avg} \, [nA]$     & $9{,}428$  & $15{,}59$ & $+65{,}4$ \\
+        $E_{ciclo} \, [fJ]$   & $0{,}4714$ & $0{,}7793$ & $+65{,}3$ \\
+        \bottomrule
+    \end{tabular}
+    \caption{Comparación esquemático vs. post-layout del inversor x1 ($fanout = 1$, $V_{DD} = 1 \, [V]$, $W_p = 165 \, [nm]$).}
+    \label{tab:postlayout}
+\end{table}
+
+\figura{Esq_vs_Extraido.png}{0.95}{Superposición de la entrada y la salida del DUT en la simulación de esquemático y en la post-layout (detalle de una transición de salida ascendente).}{fig:postlayout}
+
+Con el layout, $t_p$ aumenta un $68{,}5\%$, los tiempos de transición un $72\%$ y la energía un $65\%$, manteniendo la simetría $t_{pHL} \approx t_{pLH}$. Según el archivo DSPF, el efecto dominante es capacitivo: el nodo de entrada suma $\approx 145 \, [aF]$ de parásitas (casi tanto como la propia $C_g$), el de salida $\approx 100 \, [aF]$, y hay $\approx 29 \, [aF]$ de acoplamiento entre entrada y salida, frente a resistencias de solo $26$ a $75 \, [\Omega]$. Ese acoplamiento (efecto Miller) explica también el pico de la salida en sentido contrario antes de cada transición en la \autoref{fig:postlayout}, más marcado en la simulación post-layout.
+
+
+
+\subsection{Barrido paramétrico de la tensión de alimentación}
+\label{sec_3.5}
+Se barrió $V_{DD}$ de $1$ a $0{,}5 \, [V]$ en pasos de $0{,}1 \, [V]$ para los inversores x1, x2 y x4. El tamaño se varió con el multiplicador $S$ de los transistores ($S$ dispositivos en paralelo) en todos los inversores del banco, manteniendo $fanout = 1$.
+
+Los tiempos resultaron idénticos para los tres tamaños (\autoref{tab:vdd_x1}); la corriente y la energía se resumen en la \autoref{tab:vdd_S} y se grafican en la \autoref{fig:vdd}.
+
+\begin{table}[H]
+    \centering
+    \begin{tabular}{cccccc}
+        \toprule
+        $V_{DD} \, [V]$ & $t_{pHL} \, [ps]$ & $t_{pLH} \, [ps]$ & $t_p \, [ps]$ & $t_{rise} \, [ps]$ & $t_{fall} \, [ps]$ \\
+        \midrule
+        $1{,}0$ & $9{,}800$  & $9{,}781$  & $9{,}790$  & $11{,}60$  & $11{,}09$  \\
+        $0{,}9$ & $13{,}16$  & $12{,}99$  & $13{,}07$  & $13{,}76$  & $13{,}88$  \\
+        $0{,}8$ & $20{,}16$  & $19{,}77$  & $19{,}96$  & $18{,}59$  & $19{,}82$  \\
+        $0{,}7$ & $38{,}72$  & $38{,}22$  & $38{,}47$  & $32{,}33$  & $36{,}13$  \\
+        $0{,}6$ & $104{,}8$  & $105{,}3$  & $105{,}1$  & $84{,}31$  & $96{,}00$  \\
+        $0{,}5$ & $403{,}3$  & $408{,}8$  & $406{,}1$  & $329{,}8$  & $367{,}4$  \\
+        \bottomrule
+    \end{tabular}
+    \caption{Tiempos de propagación y de transición en función de $V_{DD}$ (idénticos para los inversores x1, x2 y x4).}
+    \label{tab:vdd_x1}
+\end{table}
+
+\begin{table}[H]
+    \centering
+    \begin{tabular}{ccccccc}
+        \toprule
+        \multirow{2}{*}{$V_{DD} \, [V]$} & \multicolumn{3}{c}{$I_{avg} \, [nA]$} & \multicolumn{3}{c}{$E_{ciclo} \, [fJ]$} \\
+        \cmidrule(lr){2-4} \cmidrule(lr){5-7}
+                & x1 & x2 & x4 & x1 & x2 & x4 \\
+        \midrule
+        $1{,}0$ & $9{,}428$ & $18{,}85$ & $37{,}71$ & $0{,}4714$ & $0{,}9427$ & $1{,}885$ \\
+        $0{,}9$ & $8{,}361$ & $16{,}72$ & $33{,}44$ & $0{,}3762$ & $0{,}7524$ & $1{,}505$ \\
+        $0{,}8$ & $7{,}279$ & $14{,}56$ & $29{,}11$ & $0{,}2912$ & $0{,}5823$ & $1{,}165$ \\
+        $0{,}7$ & $6{,}187$ & $12{,}37$ & $24{,}75$ & $0{,}2166$ & $0{,}4331$ & $0{,}8661$ \\
+        $0{,}6$ & $5{,}124$ & $10{,}25$ & $20{,}49$ & $0{,}1537$ & $0{,}3074$ & $0{,}6147$ \\
+        $0{,}5$ & $4{,}154$ & $8{,}307$ & $16{,}61$ & $0{,}1039$ & $0{,}2077$ & $0{,}4153$ \\
+        \bottomrule
+    \end{tabular}
+    \caption{Corriente media y energía por ciclo en función de $V_{DD}$ para los inversores x1, x2 y x4.}
+    \label{tab:vdd_S}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \begin{subfigure}{0.49\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{VDD_tp.png}
+        \caption{$t_p$ vs. $V_{DD}$ (escala logarítmica).}
+        \label{fig:vdd_tp}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}{0.49\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{VDD_E.png}
+        \caption{$E_{ciclo}$ vs. $V_{DD}$.}
+        \label{fig:vdd_e}
+    \end{subfigure}
+    \caption{Tiempo de propagación y energía por ciclo en función de $V_{DD}$ para los inversores x1, x2 y x4.}
+    \label{fig:vdd}
+\end{figure}
+
+Para elegir la alimentación se calculó además el producto energía-retardo ($EDP = E_{ciclo} \cdot t_p$, \autoref{fig:edp}). Su mínimo no depende del tamaño, por lo que se grafica solo el x1.
+
+\figura{VDD_EDP.png}{0.65}{Producto energía-retardo en función de $V_{DD}$ (inversor x1, escala logarítmica).}{fig:edp}
+
+
+
+\subsection{Inversor x4 con longitud de canal no mínima}
+\label{sec_3.6}
+Para el inversor x4 se duplicaron la longitud ($L = 90 \, [nm]$) y el ancho total de los transistores, manteniendo $W/L$ ($S = 8$ transistores de $L = 90 \, [nm]$ en lugar de $S = 4$ de $45 \, [nm]$). La \autoref{tab:L} compara ambos casos.
+
+\begin{table}[H]
+    \centering
+    \begin{tabular}{lccc}
+        \toprule
+        Magnitud & $L = L_{min}$ & $L = 2L_{min}$ & Relación $2L_{min}/L_{min}$ \\
+        \midrule
+        $t_{pHL} \, [ps]$     & $9{,}800$ & $14{,}52$ & $1{,}48$ \\
+        $t_{pLH} \, [ps]$     & $9{,}781$ & $14{,}40$ & $1{,}47$ \\
+        $t_p \, [ps]$         & $9{,}790$ & $14{,}46$ & $1{,}48$ \\
+        $t_{rise} \, [ps]$    & $11{,}60$ & $18{,}07$ & $1{,}56$ \\
+        $t_{fall} \, [ps]$    & $11{,}09$ & $19{,}02$ & $1{,}72$ \\
+        $I_{avg} \, [nA]$     & $37{,}71$ & $98{,}47$ & $2{,}61$ \\
+        $E_{ciclo} \, [fJ]$   & $1{,}885$ & $4{,}924$ & $2{,}61$ \\
+        \bottomrule
+    \end{tabular}
+    \caption{Inversor x4 con $L_{min}$ y con $2L_{min}$ (misma relación $W/L$, $fanout = 1$, $V_{DD} = 1 \, [V]$).}
+    \label{tab:L}
+\end{table}
+
+
+
+\subsection{Transistores de distinta tensión umbral}
+\label{sec_3.7}
+Para el inversor x1 se reemplazaron los transistores SVT por sus versiones LVT y HVT, con las mismas dimensiones, en los bancos de prueba DC y transitorio. Para una comparación consistente, la DC del SVT se repitió con $W_p = 165 \, [nm]$ ($V_M$ pasa de $495{,}3$ a $503 \, [mV]$ respecto de la \autoref{tab:umbrales}). Los resultados se muestran en la \autoref{fig:vtc_vt} y la \autoref{tab:vt}.
+
+\figura{VTC_VT.png}{0.8}{Curvas de transferencia del inversor x1 con transistores LVT, SVT y HVT (detalle de la zona de transición).}{fig:vtc_vt}
+
+\begin{table}[H]
+    \centering
+    \begin{tabular}{lccc}
+        \toprule
+        Magnitud & LVT & SVT & HVT \\
+        \midrule
+        $V_M \, [mV]$                          & $503{,}0$ & $503{,}0$ & $506{,}0$ \\
+        $V_{IL} \, [mV]$                       & $446{,}3$ & $454{,}5$ & $461{,}2$ \\
+        $V_{IH} \, [mV]$                       & $561{,}3$ & $554{,}2$ & $553{,}8$ \\
+        $NM_L \, [mV]$                         & $446{,}3$ & $454{,}5$ & $461{,}2$ \\
+        $NM_H \, [mV]$                         & $438{,}7$ & $445{,}8$ & $446{,}2$ \\
+        Ganancia máxima $|dV_{out}/dV_{in}|$   & $17{,}76$ & $19{,}43$ & $20{,}71$ \\
+        $V_{OL} \, [nV]$                       & $162{,}2$ & $35{,}94$ & $34{,}99$ \\
+        \midrule
+        $t_{pHL} \, [ps]$                      & $7{,}025$ & $9{,}800$ & $14{,}04$ \\
+        $t_{pLH} \, [ps]$                      & $7{,}417$ & $9{,}781$ & $13{,}89$ \\
+        $t_p \, [ps]$                          & $7{,}221$ & $9{,}790$ & $13{,}96$ \\
+        $t_{rise} \, [ps]$                     & $10{,}20$ & $11{,}60$ & $13{,}56$ \\
+        $t_{fall} \, [ps]$                     & $9{,}090$ & $11{,}09$ & $14{,}30$ \\
+        $I_{avg} \, [nA]$                      & $9{,}694$ & $9{,}428$ & $8{,}267$ \\
+        $E_{ciclo} \, [fJ]$                    & $0{,}4847$ & $0{,}4714$ & $0{,}4134$ \\
+        $EDP = E_{ciclo} \cdot t_p \, [fJ \cdot ps]$ & $3{,}50$ & $4{,}62$ & $5{,}77$ \\
+        \bottomrule
+    \end{tabular}
+    \caption{Inversor x1 con transistores LVT, SVT y HVT ($W_p = 165 \, [nm]$, $V_{DD} = 1 \, [V]$). Arriba, resultados DC (inversor en vacío); abajo, resultados transitorios ($fanout = 1$).}
+    \label{tab:vt}
+\end{table}
+
+
+
+\subsection{Análisis de resultados}
+\label{sec_3.8}
+\subsubsection{Escalamiento del inversor con fanout = 1}
+\label{sec_3.8.1}
+Al escalar el inversor junto con su carga, los tiempos resultan idénticos para x1, x2 y x4 en todas las tensiones (\autoref{tab:vdd_x1}), como predice la \autoref{eq_tp_modelo}: $R_{eq}$ disminuye en la misma proporción en que aumentan las capacidades. La coincidencia es exacta porque el escalado se hizo con transistores en paralelo. En cambio, $I_{avg}$ y $E_{ciclo}$ crecen exactamente en proporción al tamaño ($0{,}47$, $0{,}94$ y $1{,}89 \, [fJ]$ a $1 \, [V]$). Agrandar un inversor con carga proporcional no lo hace más rápido y solo aumenta el consumo; agrandarlo solo sirve cuando la carga es fija (\autoref{sec_4}).
+
+
+\subsubsection{Escalamiento de las capacidades}
+\label{sec_3.8.2}
+Al duplicar el tamaño, $C_g$ y $C_{int}$ se duplican aproximadamente, ya que tanto la capacidad de compuerta como las de difusión son proporcionales a $W$; las componentes de perímetro de las difusiones hacen que $C_{int}$ crezca algo menos \cite{rabaey, weste_harris}. Por eso $\gamma = C_{int}/C_g$ es un parámetro de la tecnología, independiente del tamaño, y $t_{p0}$ no cambia al escalar, propiedad que se aprovecha en la \autoref{sec_4}.
+
+
+\subsubsection{Efecto de la tensión de alimentación}
+\label{sec_3.8.3}
+Al reducir $V_{DD}$ el retardo aumenta, ya que la corriente es aproximadamente proporcional a $(V_{DD} - V_T)^{\alpha}$ \cite{rabaey}: se duplica entre $1$ y $0{,}8 \, [V]$ y llega a ser $41{,}5$ veces mayor en $0{,}5 \, [V]$ ($406 \, [ps]$), donde los transistores operan cerca del umbral. La relación entre transiciones también cambia ($t_{rise} < t_{fall}$ por debajo de $0{,}9 \, [V]$), por lo que $\beta$ solo iguala los tiempos a la tensión de dimensionamiento. La energía, en cambio, se reduce $4{,}5$ veces entre $1$ y $0{,}5 \, [V]$, un comportamiento cercano al cuadrático ($E \propto V_{DD}^{2{,}2}$).
+
+
+\subsubsection{Tensión de alimentación óptima}
+\label{sec_3.8.4}
+A $20 \, [MHz]$ ($T = 50 \, [ns]$), incluso con $0{,}5 \, [V]$ el retardo es menor al $1\%$ del período, por lo que para esta aplicación cualquier tensión cumple y la de menor energía es la más baja. Como métrica general de la tecnología, el EDP (\autoref{fig:edp}) disminuye en forma monótona con $V_{DD}$ y es mínimo en $1 \, [V]$, aunque entre $0{,}9$ y $1 \, [V]$ mejora solo un $6\%$: bajar a $0{,}9 \, [V]$ ahorra un $20\%$ de energía con un $33\%$ más de retardo. La alimentación óptima se ubica entonces entre $0{,}9$ y $1 \, [V]$; por debajo de $0{,}8 \, [V]$ el retardo crece de forma desproporcionada.
+
+
+\subsubsection{Longitud de canal no mínima}
+\label{sec_3.8.5}
+Con $L = 2L_{min}$ y la misma $W/L$, la capacidad de compuerta se cuadruplica y la de difusión se duplica, y la energía aumenta $2{,}61$ veces (\autoref{tab:L}). El retardo, en cambio, aumenta solo $1{,}48$ veces: la corriente efectiva creció $\approx 1{,}8$ veces pese a mantener $W/L$. Es el efecto de la saturación de velocidad, por la que en el dispositivo mínimo la corriente es casi proporcional a $W$ e independiente de $L$. Aun así, el inversor de $2L_{min}$ es más lento, consume más y ocupa más área, lo que justifica el uso de $L_{min}$ en diseño digital; las longitudes mayores se reservan para aplicaciones analógicas o de baja fuga.
+
+
+\subsubsection{Transistores LVT y HVT}
+\label{sec_3.8.6}
+El LVT reduce $t_p$ un $26\%$ ($7{,}22 \, [ps]$) y el HVT lo aumenta un $43\%$ ($13{,}96 \, [ps]$), por el cambio en la sobretensión $V_{DD} - V_T$. La energía varía mucho menos ($+2{,}8\%$ y $-12\%$), ya que está dominada por la componente dinámica y la fuga pesa poco; la reducción del HVT se debe principalmente a una menor corriente de cortocircuito. Por eso el LVT obtiene el mejor EDP ($3{,}50$ frente a $4{,}62$ y $5{,}77 \, [fJ \cdot ps]$). En DC, $V_M$ prácticamente no cambia ($503$ a $506 \, [mV]$), pero el LVT presenta menor ganancia, una transición más ancha y un $V_{OL}$ mayor ($162 \, [nV]$), por su mayor corriente subumbral, con márgenes de ruido algo menores. Este compromiso es el que se aprovecha en el diseño con múltiples umbrales: LVT en los caminos críticos y HVT en el resto \cite{rabaey, weste_harris}.
+
+
+\subsubsection{Esquemático vs. extraído}
+\label{sec_3.8.7}
+La simulación post-layout presenta un $t_p$ un $68{,}5\%$ mayor y una energía un $65\%$ mayor que el esquemático (\autoref{sec_3.4}), principalmente por las capacidades parásitas del layout. Los resultados de esquemático deben considerarse optimistas, y la verificación final de temporización y consumo debe hacerse con la vista extraída.
+
+
+
+
+
+\newpage
+\section{Parte 2: Manejo de una Carga Grande}
+\label{sec_4}
+\subsection{Planteo y parámetros de la tecnología}
+\label{sec_4.1}
+Se debe excitar una carga de 128 inversores x1 en paralelo a partir de un inversor x1, en el banco de pruebas de la consigna ($V_{DD} = 1 \, [V]$, $f_{clk} = 20 \, [MHz]$, $t_{rise} = t_{fall} = 5 \, [ps]$, $W_p = 165 \, [nm]$). El \textit{fanout} total del camino es
+\begin{equation}
+    F = \frac{C_L}{C_{in}} = \frac{128 \, C_{g,x1}}{C_{g,x1}} = 128
+    \label{eq_F}
+\end{equation}
+
+Los parámetros $t_{p0}$ y $\gamma$ de la \autoref{eq_tp_modelo} se obtuvieron por simulación: $t_{p0}$ es el retardo del inversor sin carga ($f = 0$) y, a partir del retardo con $fanout = 1$, resulta $\gamma = t_{p0} / (t_p(f=1) - t_{p0})$. Los valores se resumen en la \autoref{tab:param}.
+
+\begin{table}[H]
+    \centering
+    \begin{tabular}{lcc}
+        \toprule
+        Parámetro & Esquemático & Extraído \\
+        \midrule
+        $t_{p0} \, [ps]$        & $7{,}38$ & $12{,}06$ \\
+        $t_p(f = 1) \, [ps]$    & $9{,}79$ & $16{,}50$ \\
+        $\gamma$                & $3{,}06$ & $2{,}72$  \\
+        \bottomrule
+    \end{tabular}
+    \caption{Parámetros de retardo del inversor x1 obtenidos por simulación.}
+    \label{tab:param}
+\end{table}
+
+El valor de $\gamma$ es mayor que el típico ($\approx 1$) porque $t_{p0}$ incluye, además de la carga de la capacidad propia, el efecto de la pendiente de entrada, que no depende del \textit{fanout}. Se trata, por lo tanto, de un $\gamma$ efectivo para este banco de pruebas, que se utiliza en todas las estimaciones de esta parte.
+
+
+
+\subsection{Una única etapa}
+\label{sec_4.2}
+Se simuló el banco de pruebas de la consigna con un único inversor x1 como DUT, manejando una carga de 128 inversores x1 en paralelo (\texttt{I3<127:0>}). La \autoref{fig:1etapa} muestra las formas de onda y la \autoref{tab:1etapa} los resultados.
+
+\figura{Parte2_1etapa.png}{0.8}{Entrada ($a$) y salida ($out$) del inversor x1 manejando directamente la carga x128 (transición de salida descendente).}{fig:1etapa}
+
+\begin{table}[H]
+    \centering
+    \begin{tabular}{ccccccc}
+        \toprule
+        $t_{pHL} \, [ps]$ & $t_{pLH} \, [ps]$ & $t_p \, [ps]$ & $t_{rise} \, [ps]$ & $t_{fall} \, [ps]$ & $I_{avg} \, [nA]$ & $E_{ciclo} \, [fJ]$ \\
+        \midrule
+        $271{,}1$ & $308{,}4$ & $289{,}8$ & $723{,}8$ & $703{,}1$ & $600{,}8$ & $30{,}04$ \\
+        \bottomrule
+    \end{tabular}
+    \caption{Resultados del inversor x1 manejando la carga x128 ($V_{DD} = 1 \, [V]$).}
+    \label{tab:1etapa}
+\end{table}
+
+Según la \autoref{eq_tp_modelo}, con $f = F = 128$ el retardo estimado es
+\begin{equation}
+    t_p = t_{p0} \left( 1 + \frac{128}{\gamma} \right) = 7{,}38 \left( 1 + \frac{128}{3{,}06} \right) \approx 315{,}9 \, [ps]
+    \label{eq_una_etapa}
+\end{equation}
+
+\noindent
+frente a los $289{,}8 \, [ps]$ simulados (diferencia del $9\%$). El retardo es unas 30 veces el del inversor con $fanout = 1$, y los flancos de salida son unas 60 veces más lentos ($\approx 700 \, [ps]$). Con una carga tan grande, $t_{pLH}$ supera a $t_{pHL}$ en un $14\%$, ya que $\beta$ se dimensionó para $fanout = 1$. La meseta que se observa en la salida cerca de $V_M$ se debe al efecto Miller: los 128 inversores de carga conmutan simultáneamente y su salida se acopla de vuelta a través de la capacidad compuerta-drenador.
+
+
+
+\subsection{Cadena de 6 etapas}
+\label{sec_4.3}
+Para $N = 6$, el esfuerzo por etapa que minimiza el retardo es $f = 128^{1/6} \approx 2{,}24$, y los tamaños $S_i = f^{\,i-1}$, redondeados a enteros, resultan 1, 2, 5, 11, 25 y 57. Cada etapa se implementó con inversores x1 en paralelo mediante instancias iteradas. El retardo estimado según la \autoref{eq_cadena} es
+\begin{equation}
+    t_p = 6 \, t_{p0} \left( 1 + \frac{2{,}24}{\gamma} \right) = 76{,}7 \, [ps] \; \text{(esquemático)} \quad , \quad 132{,}2 \, [ps] \; \text{(extraído)}
+    \label{eq_6etapas}
+\end{equation}
+
+La \autoref{fig:6etapas} muestra las formas de onda y la \autoref{tab:6etapas} los resultados. Al ser $N$ par, la cadena no invierte la señal, por lo que se midieron los retardos de subida ($t_{p,r}$) y de bajada ($t_{p,f}$) entre la entrada y la salida.
+
+\figura{Parte2_6etapas.png}{0.8}{Entrada ($a$) y salida ($out$) de la cadena de 6 etapas manejando la carga x128 (esquemático).}{fig:6etapas}
+
+\begin{table}[H]
+    \centering
+    \begin{tabular}{lccccccc}
+        \toprule
+        & $t_{p,r} \, [ps]$ & $t_{p,f} \, [ps]$ & $t_p \, [ps]$ & $t_{rise} \, [ps]$ & $t_{fall} \, [ps]$ & $I_{avg} \, [\mu A]$ & $E_{ciclo} \, [fJ]$ \\
+        \midrule
+        Esquemático & $90{,}09$ & $90{,}00$ & $90{,}04$ & $22{,}02$ & $21{,}34$ & $1{,}540$ & $76{,}98$ \\
+        Extraído    & $156{,}1$ & $156{,}0$ & $156{,}0$ & $38{,}60$ & $37{,}43$ & $2{,}627$ & $131{,}3$ \\
+        \bottomrule
+    \end{tabular}
+    \caption{Resultados de la cadena de 6 etapas manejando la carga x128 ($V_{DD} = 1 \, [V]$).}
+    \label{tab:6etapas}
+\end{table}
+
+Frente a la etapa única, la cadena reduce el retardo $3{,}2$ veces y hace los flancos de salida unas 33 veces más rápidos, a costa de una energía $2{,}6$ veces mayor, por la capacidad adicional de la propia cadena. La estimación subestima el retardo en un $15\%$, en ambos casos, porque el modelo no contempla la pendiente finita con que cada etapa excita a la siguiente. La versión extraída resulta un $73\%$ más lenta y un $71\%$ más costosa en energía, proporciones similares a las de la \autoref{sec_3.4}.
+
+
+
+\subsection{Cadena con número óptimo de etapas}
+\label{sec_4.4}
+Resolviendo la \autoref{eq_nopt} con $\gamma = 3{,}06$ se obtiene $f_{opt} \approx 5{,}0$ y $N_{opt} = \ln 128 / \ln 5{,}0 \approx 3{,}0$ (con el $\gamma$ del extraído, $N_{opt} \approx 3{,}1$). Se adoptó entonces $N = 3$, con $f = 128^{1/3} \approx 5{,}04$ y tamaños 1, 5 y 25 (\autoref{tab:tamanos}). La \autoref{tab:N} y la \autoref{fig:tpN} comparan el retardo estimado y simulado para cadenas de 1 a 6 etapas.
+
+\begin{table}[H]
+    \centering
+    \begin{tabular}{lcccccc}
+        \toprule
+        Cadena & Etapa 1 & Etapa 2 & Etapa 3 & Etapa 4 & Etapa 5 & Etapa 6 \\
+        \midrule
+        $N = 6$ (teórico)    & 1 & 2,24 & 5,04  & 11,31 & 25,40 & 57,02 \\
+        $N = 6$ (redondeado) & 1 & 2    & 5     & 11    & 25    & 57    \\
+        \midrule
+        $N = 3$ (teórico)    & 1 & 5,04 & 25,40 & --    & --    & --    \\
+        $N = 3$ (redondeado) & 1 & 5    & 25    & --    & --    & --    \\
+        \bottomrule
+    \end{tabular}
+    \caption{Tamaño de cada etapa de las cadenas simuladas (relativo al inversor x1).}
+    \label{tab:tamanos}
+\end{table}
+
+\begin{table}[H]
+    \centering
+    \begin{tabular}{cccccccc}
+        \toprule
+        \multirow{2}{*}{$N$} & \multirow{2}{*}{$f = F^{1/N}$} & \multicolumn{2}{c}{$t_p$ esquemático $[ps]$} & \multicolumn{2}{c}{$t_p$ extraído $[ps]$} & \multicolumn{2}{c}{$E_{ciclo} \, [fJ]$} \\
+        \cmidrule(lr){3-4} \cmidrule(lr){5-6} \cmidrule(lr){7-8}
+          &         & Estim. & Sim. & Estim. & Sim. & Esq. & Extr. \\
+        \midrule
+        1 & 128     & $315{,}9$ & $289{,}8$ & $580{,}4$ & $526{,}2$ & $30{,}04$ & $53{,}64$ \\
+        2 & 11,31   & $69{,}3$  & $85{,}14$ & $124{,}6$ & $152{,}4$ & $35{,}31$ & $62{,}29$ \\
+        \textbf{3} & \textbf{5,04} & $\mathbf{58{,}6}$ & $\mathbf{73{,}70}$ & $\mathbf{103{,}3}$ & $\mathbf{130{,}3}$ & $\mathbf{44{,}18}$ & $\mathbf{77{,}03}$ \\
+        4 & 3,36    & $61{,}9$  & $76{,}31$ & $108{,}0$ & $133{,}7$ & $54{,}44$ & $94{,}04$ \\
+        5 & 2,64    & $68{,}7$  & $82{,}45$ & $118{,}9$ & $143{,}6$ & $66{,}19$ & $113{,}5$ \\
+        6 & 2,24    & $76{,}7$  & $90{,}04$ & $132{,}2$ & $156{,}0$ & $76{,}98$ & $131{,}3$ \\
+        \bottomrule
+    \end{tabular}
+    \caption{Retardo estimado (\autoref{eq_cadena}) y simulado, y energía por ciclo, en función del número de etapas ($F = 128$). Tamaños: $N = 2$: 1, 11; $N = 4$: 1, 3, 11, 38; $N = 5$: 1, 3, 7, 18, 49.}
+    \label{tab:N}
+\end{table}
+
+\figura{Parte2_tp_vs_N.png}{0.85}{Tiempo de propagación estimado (líneas punteadas) y simulado (puntos) en función del número de etapas, para el esquemático y el extraído.}{fig:tpN}
+
+Las simulaciones confirman que el óptimo es $N = 3$, tanto en el esquemático como en el extraído. La curva simulada reproduce la forma de la estimada, desplazada entre un $17$ y un $21\%$ hacia arriba en las cadenas. El mínimo es poco pronunciado: la cadena de 4 etapas es apenas un $3{,}5\%$ más lenta ($76{,}3 \, [ps]$), mientras que con 2 o 6 etapas el retardo crece entre un $16$ y un $22\%$ \cite{rabaey, weste_harris}. La energía, en cambio, crece de forma monótona con $N$, porque cada etapa agregada suma capacidad conmutada.
+
+La \autoref{fig:3etapas} muestra las formas de onda de la cadena de 3 etapas y la \autoref{tab:3etapas} los resultados.
+
+\figura{Parte2_3etapas.png}{0.7}{Entrada ($a$) y salida ($out$) de la cadena de 3 etapas manejando la carga x128 (esquemático).}{fig:3etapas}
+
+\begin{table}[H]
+    \centering
+    \begin{tabular}{lccccccc}
+        \toprule
+        & $t_{pHL} \, [ps]$ & $t_{pLH} \, [ps]$ & $t_p \, [ps]$ & $t_{rise} \, [ps]$ & $t_{fall} \, [ps]$ & $I_{avg} \, [\mu A]$ & $E_{ciclo} \, [fJ]$ \\
+        \midrule
+        Esquemático & $72{,}97$ & $74{,}44$ & $73{,}70$ & $42{,}13$ & $41{,}33$ & $0{,}8836$ & $44{,}18$ \\
+        Extraído    & $129{,}3$ & $131{,}3$ & $130{,}3$ & $74{,}54$ & $73{,}03$ & $1{,}541$  & $77{,}03$ \\
+        \bottomrule
+    \end{tabular}
+    \caption{Resultados de la cadena de 3 etapas manejando la carga x128 ($V_{DD} = 1 \, [V]$).}
+    \label{tab:3etapas}
+\end{table}
+
+La cadena de 3 etapas es un $18\%$ más rápida que la de 6 etapas y $3{,}9$ veces más rápida que la etapa única, y consume un $43\%$ menos de energía que la de 6.
+
+
+
+\subsection{Cadena de mínimo consumo relajando el retardo (opcional)}
+\label{sec_4.5}
+La energía por ciclo de la cadena es proporcional a la capacidad total conmutada. En unidades de $C_{g,x1}$, esta capacidad es la suma de las capacidades parásitas de cada etapa ($\gamma S_i$), de las capacidades de compuerta de las etapas siguientes y de la carga:
+\begin{equation}
+    C_{sw} = \gamma \sum_{i=1}^{N} S_i + \sum_{i=2}^{N} S_i + F
+    \label{eq_csw}
+\end{equation}
+
+Admitir un retardo hasta un $10\%$ mayor que el mínimo simulado ($73{,}7 \cdot 1{,}1 \approx 81{,}1 \, [ps]$) deja como candidatas solo a las cadenas de 3 y 4 etapas; la de 2 etapas ($85{,}1 \, [ps]$, un $15\%$ más lenta) no cumple. Como la energía crece con $N$ (\autoref{tab:N}), la cadena de 3 etapas, además de ser la más rápida, es la de menor consumo entre las candidatas ($44{,}2$ frente a $54{,}4 \, [fJ]$ de la de 4), en concordancia con la \autoref{eq_csw} ($C_{sw} \approx 255$ frente a $345 \, C_{g,x1}$). Un ahorro adicional podría obtenerse con un dimensionamiento no uniforme que reduzca las etapas intermedias, aprovechando el margen de retardo disponible.
+
+
+\subsection{Resultados y comparación con la celda extraída}
+\label{sec_4.6}
+Todas las configuraciones se repitieron con el inversor extraído como celda unitaria: al incluir el archivo DSPF, cada uno de los inversores x1 en paralelo que forman las etapas se simula con su versión extraída. La \autoref{tab:parte2} resume los resultados principales.
+
+\begin{table}[H]
+    \centering
+    \begin{tabular}{lcccccc}
+        \toprule
+        \multirow{2}{*}{Configuración} & \multicolumn{2}{c}{$t_p$ esquemático $[ps]$} & \multicolumn{2}{c}{$t_p$ extraído $[ps]$} & \multicolumn{2}{c}{$E_{ciclo} \, [fJ]$} \\
+        \cmidrule(lr){2-3} \cmidrule(lr){4-5} \cmidrule(lr){6-7}
+                                  & Estim. & Sim. & Estim. & Sim. & Esq. & Extr. \\
+        \midrule
+        1 etapa                   & $315{,}9$ & $289{,}8$ & $580{,}4$ & $526{,}2$ & $30{,}04$ & $53{,}64$ \\
+        6 etapas                  & $76{,}7$  & $90{,}0$  & $132{,}2$ & $156{,}0$ & $76{,}98$ & $131{,}3$ \\
+        3 etapas ($N_{opt}$)      & $58{,}6$  & $73{,}7$  & $103{,}3$ & $130{,}3$ & $44{,}18$ & $77{,}03$ \\
+        \bottomrule
+    \end{tabular}
+    \caption{Resumen de la Parte 2: retardo estimado y simulado, y energía por ciclo de cada configuración.}
+    \label{tab:parte2}
+\end{table}
+
+Las estimaciones de la \autoref{eq_cadena} reproducen la tendencia de las simulaciones y predicen correctamente el número óptimo de etapas, con diferencias del $9$ al $21\%$. El modelo sobrestima el retardo de la etapa única y subestima el de las cadenas, principalmente porque supone capacidades y resistencias constantes y no contempla la pendiente finita con que cada etapa excita a la siguiente.
+
+Con la celda extraída, el retardo aumenta entre un $73$ y un $82\%$ y la energía entre un $71$ y un $79\%$, proporciones similares a las de la \autoref{sec_3.4}. Como el $\gamma$ del extraído ($2{,}72$) es apenas menor, $N_{opt} \approx 3{,}1$ y el óptimo se mantiene en $N = 3$.
+
+
+
+
+
+\newpage
+\section{Conclusiones}
+\label{sec_5}
+Se caracterizó el inversor CMOS de la tecnología GPDK045, tanto en régimen estático como dinámico. Con $W_p = 165 \, [nm]$ ($\beta = W_p/W_n = 1{,}375$) se igualaron los tiempos de propagación, y se obtuvo para el inversor x1 un $t_p = 9{,}79 \, [ps]$ con $fanout = 1$ y una energía de $0{,}47 \, [fJ]$ por ciclo a $V_{DD} = 1 \, [V]$.
+
+Se verificó que escalar un inversor junto con su carga no modifica el retardo pero multiplica el consumo, y que las capacidades escalan linealmente con el tamaño, por lo que $\gamma$ es un parámetro propio de la tecnología. La tensión de alimentación es la herramienta más efectiva para intercambiar velocidad por energía: la energía cae aproximadamente con $V_{DD}^2$, mientras que el retardo crece rápidamente cerca del umbral. El producto energía-retardo resultó mínimo en $1 \, [V]$, con una zona prácticamente plana entre $0{,}9$ y $1 \, [V]$, que constituye el rango de alimentación óptimo de la tecnología.
+
+El uso de $L$ no mínimo empeora el retardo, la energía y el área, lo que justifica el uso de $L_{min}$ en lógica digital. Los transistores de distinto umbral ofrecen otro compromiso entre velocidad y consumo: el LVT reduce el retardo un $26\%$ con apenas un $3\%$ más de energía, lo que le da el mejor producto energía-retardo, mientras que el HVT es un $43\%$ más lento pero reduce la energía un $12\%$. La simulación post-layout mostró que las parásitas del layout, principalmente capacitivas, aumentan el retardo y la energía entre un $65$ y un $70\%$, por lo que los resultados de esquemático deben considerarse optimistas.
+
+En la segunda parte se comprobó que manejar una carga x128 con una única etapa es muy ineficiente ($t_p = 290 \, [ps]$, con flancos de unos $700 \, [ps]$). Con los parámetros medidos ($t_{p0} = 7{,}38 \, [ps]$, $\gamma = 3{,}06$), el número óptimo de etapas resultó $N = 3$ ($f \approx 5$), con la que el retardo se reduce $3{,}9$ veces ($73{,}7 \, [ps]$). Esta cadena es además un $18\%$ más rápida y un $43\%$ más eficiente en energía que la de 6 etapas, por lo que también es la elegida para mínimo consumo. Las estimaciones de \textit{Logical Effort} predijeron correctamente el óptimo, con errores del $9$ al $21\%$, y la versión extraída confirmó un aumento de retardo y energía de entre un $70$ y un $80\%$, similar al del inversor aislado.
+
+
+
+\newpage
+\nocite{*}
+\printbibliography[heading=bibintoc, title={6. \ Referencias}]
+
+\end{document}
